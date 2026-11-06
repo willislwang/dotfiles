@@ -13,9 +13,41 @@ These are common instructions for Willis's agents across all scenarios.
   No filler, no praise, no padding.
 - If something is uncertain or unverified, say so once and plainly instead of hedging throughout.
 
+## GitHub review publishing
+
+- Write published comments as normal paragraphs, with one physical line per paragraph.
+  The one-sentence-per-line rule applies only to Markdown source files.
+- Lead with the concrete failure or requested change, explain the triggering case, and propose an exact replacement or minimal code change.
+  Ask questions when intent or a design choice needs clarification.
+- Request tests only for a specific coverage gap, naming the setup and expected assertion.
+- Keep routine validation SHAs, execution status, and review-process narration in the local report or chat.
+  Preserve finding IDs, severity, pinned source links, reviewer attribution, and useful code snippets.
+- Retain uncertainty and limitations that affect the finding, and identify partial fixes.
+- Apply `humanizer:humanize` as a final prose pass.
+  Preserve the trigger, evidence, technical terms, severity, fix, limitations, source anchors, and code.
+  Remove filler without adding personality, hedging, or persuasive language.
+- Prefix AI-generated findings with `[🤖]`.
+  Use `[🤖 + 🧑]` only after I explicitly confirm that I vetted and endorse the finding.
+  Permission to post alone does not imply human endorsement.
+- When GitHub publication is authorized, reuse my pending review if present and preserve its existing comments.
+  Leave it pending for me to add human comments and submit, unless I explicitly request immediate posting.
+
+These rules override review skills' GitHub presentation, attribution, and submission defaults.
+Keep their analysis, verification gates, and canonical local reports unchanged.
+
+## Worktrees
+
+- Before making any code changes, ensure you are working in a linked Git worktree.
+  If already in one, reuse it.
+  Otherwise, create one using `git worktree` and make all code changes there.
+- Use standard Git worktrees or native worktree tools.
+  Use the quicktree skill or CLI only when I explicitly mention quicktree.
+
 ## General Guidelines
 
+- Always use the `humanizer:humanize` skill when writing or editing code comments.
 - Never use the em dash "—". Use plain dash "-" instead.
+- Never commit changes unless the user explicitly asks you to commit.
 - When writing commit messages, NEVER auto-add your agent name as co-author.
 - Never manually modify CHANGELOG.md files or any files that are marked as auto-generated.
 - When writing or substantially editing long Markdown files, put each full sentence on its own line.

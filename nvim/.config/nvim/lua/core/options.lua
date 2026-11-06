@@ -14,7 +14,7 @@ opt.list = true
 opt.listchars = { tab = "| ", trail = ".", extends = ">", precedes = "<", nbsp = "+" }
 opt.mouse = "a"
 opt.number = true
-opt.relativenumber = true
+opt.relativenumber = false
 opt.scrolloff = 8
 opt.shiftwidth = 2
 opt.signcolumn = "yes"
