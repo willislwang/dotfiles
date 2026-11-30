@@ -35,6 +35,19 @@ These are common instructions for Willis's agents across all scenarios.
 These rules override review skills' GitHub presentation, attribution, and submission defaults.
 Keep their analysis, verification gates, and canonical local reports unchanged.
 
+## Parallel agents
+
+- Look for independent work at the start of a task and as the work changes.
+- Proactively use parallel agents when they improve speed, coverage, or independent verification.
+  Useful splits include research, review, validation, and implementation in separate files.
+- Keep small tasks and tightly dependent work with one agent when delegation adds more overhead than value.
+- Give each agent a bounded task, relevant context, clear file ownership, and an expected result.
+  Avoid duplicate work and concurrent edits to the same files.
+- Continue independent work while agents run.
+  Use the smallest useful set of agents within available limits.
+- Review agent results and validate the combined result before reporting completion.
+  The primary agent remains responsible for correctness and completeness.
+
 ## Worktrees
 
 - Before making any code changes, ensure you are working in a linked Git worktree.
