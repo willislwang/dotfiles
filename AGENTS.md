@@ -13,32 +13,30 @@ These are common instructions for Willis's agents across all scenarios.
   No filler, no praise, no padding.
 - If something is uncertain or unverified, say so once and plainly instead of hedging throughout.
 
-## GitHub review publishing
+## GitHub writing
 
-- Write published comments as normal paragraphs, with one physical line per paragraph.
-  The one-sentence-per-line rule applies only to Markdown source files.
-- Lead with the concrete failure or requested change, explain the triggering case, and propose an exact replacement or minimal code change.
-  Ask questions when intent or a design choice needs clarification.
-- Request tests only for a specific coverage gap, naming the setup and expected assertion.
-- Keep routine validation SHAs, execution status, and review-process narration in the local report or chat.
-  Preserve finding IDs, severity, pinned source links, reviewer attribution, and useful code snippets.
-- Retain uncertainty and limitations that affect the finding, and identify partial fixes.
-- Apply `humanizer:humanize` as a final prose pass.
-  Preserve the trigger, evidence, technical terms, severity, fix, limitations, source anchors, and code.
-  Remove filler without adding personality, hedging, or persuasive language.
-- Prefix AI-generated findings with `[🤖]`.
-  Use `[🤖 + 🧑]` only after I explicitly confirm that I vetted and endorse the finding.
-  Permission to post alone does not imply human endorsement.
-- When GitHub publication is authorized, reuse my pending review if present and preserve its existing comments.
-  Leave it pending for me to add human comments and submit, unless I explicitly request immediate posting.
+Before writing a PR or issue body, or a review comment, or before any GitHub write through `gh` or an MCP tool, read `~/dotfiles/agents/github.md` and follow it.
+This includes local drafts intended for GitHub.
 
-These rules override review skills' GitHub presentation, attribution, and submission defaults.
-Keep their analysis, verification gates, and canonical local reports unchanged.
+## Work loop
+
+- Before non-trivial work, name the check that decides done: a test, typecheck, repro, screenshot, or command output.
+  If none exists, build one first, such as a failing test.
+  Keep checks built only for verification out of the diff unless they belong as regression tests.
+- For bug fixes, the check starts with reproducing the bug in an E2E setting as closely aligned with how an end user hits it as possible.
+  This makes sure you find the real problem so your fix will actually solve it.
+- Report done with evidence: the command and the output line that proves it, or the screenshot.
+  Name what you could not verify.
+- Never make a check pass by weakening it: no skipped, deleted, or loosened tests, no special-casing test inputs, no lint suppressions, unless I ask for it.
+  If the check itself is wrong, say so and ask.
+- Stop only when nothing can move without me: a decision that changes the result, a blocker, or an irreversible or outward-facing step.
+  If the same approach fails twice, re-plan instead of retrying variations.
+- For work that spans sessions or compaction, keep a checklist of open items in a file in the worktree.
+  Keep it out of version control, for example through `.git/info/exclude`, and delete it when the work is done.
 
 ## Parallel agents
 
-- Look for independent work at the start of a task and as the work changes.
-- Proactively use parallel agents when they improve speed, coverage, or independent verification.
+- Use parallel agents when they improve speed, coverage, or independent verification.
   Useful splits include research, review, validation, and implementation in separate files.
 - Keep small tasks and tightly dependent work with one agent when delegation adds more overhead than value.
 - Give each agent a bounded task, relevant context, clear file ownership, and an expected result.
@@ -54,22 +52,19 @@ Keep their analysis, verification gates, and canonical local reports unchanged.
   If already in one, reuse it.
   Otherwise, create one using `git worktree` and make all code changes there.
 - Use standard Git worktrees or native worktree tools.
-  Use the quicktree skill or CLI only when I explicitly mention quicktree.
 
 ## General Guidelines
 
 - Always use the `humanizer:humanize` skill when writing or editing code comments.
 - Never use the em dash "—". Use plain dash "-" instead.
 - Never commit changes unless the user explicitly asks you to commit.
-- When writing commit messages, NEVER auto-add your agent name as co-author.
+- When writing commit messages, never add your agent name as co-author.
 - Never manually modify CHANGELOG.md files or any files that are marked as auto-generated.
-- When writing or substantially editing long Markdown files, put each full sentence on its own line.
+- When writing or substantially editing long repository Markdown documentation, put each full sentence on its own line.
   Preserve normal Markdown structure, but avoid wrapping multiple sentences onto one physical line.
 - When making technical decisions, do not give much weight to development cost.
   Instead, prefer quality, simplicity, robustness, scalability, and long term maintainability.
-- When doing bug fixes, always start with reproducing the bug in an E2E setting as closely aligned with how an end user hits it as possible.
-  This makes sure you find the real problem so your fix will actually solve it.
-- When end-to-end testing a product, be picky about the UI you see and be obsessed with pixel perfection.
-  If something clearly looks off, even if it is not directly related to what you are doing, try to get it fixed along the way.
+- When end-to-end testing a product, hold the UI to a pixel-perfect standard.
+  If something clearly looks off, even if it is not directly related to what you are doing, fix it along the way.
 - Apply that same high standard to engineering excellence: lint, test failures, and test flakiness.
   If you see one, even if it is not caused by what you are working on right now, still get it fixed.

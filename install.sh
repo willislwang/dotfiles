@@ -251,6 +251,33 @@ echo "==> Linking agent instructions..."
 link_file "$DOTFILES/AGENTS.md" "$HOME/AGENTS.md"
 link_file "$DOTFILES/AGENTS.md" "$HOME/.claude/CLAUDE.md"
 
+# Adds a PreToolUse hook to an agent's hook config, replacing any earlier
+# entry for the same command. The rest of the file is left alone.
+register_pre_tool_use_hook() {
+  local config="$1"
+  local matcher="$2"
+  local command="$3"
+  local tmp
+
+  mkdir -p "$(dirname "$config")"
+  [[ -s "$config" ]] || echo '{}' > "$config"
+  tmp="$(mktemp)"
+  jq --arg matcher "$matcher" --arg command "$command" '
+    .hooks.PreToolUse = (
+      [(.hooks.PreToolUse // [])[] | select(any(.hooks[]?; .command == $command) | not)]
+      + [{matcher: $matcher, hooks: [{type: "command", command: $command, timeout: 5}]}]
+    )
+  ' "$config" > "$tmp"
+  cat "$tmp" > "$config"
+  rm -f "$tmp"
+}
+
+echo "==> Registering agent hooks..."
+ensure_command jq jq
+GITHUB_RULES_HOOK="bash $DOTFILES/agents/hooks/github-rules.sh"
+register_pre_tool_use_hook "$HOME/.claude/settings.json" 'Bash|mcp__.*github.*' "$GITHUB_RULES_HOOK"
+register_pre_tool_use_hook "$HOME/.codex/hooks.json" '^Bash$|[Gg]it[Hh]ub' "$GITHUB_RULES_HOOK"
+
 if [[ "$OS" == "macos" ]]; then
   echo "==> Linking yabai/skhd config..."
   link_file "$DOTFILES/yabai/.yabairc" "$HOME/.yabairc"
