@@ -46,3 +46,25 @@ Read these before writing PR or issue bodies or review comments, and before any 
 
 These rules override review skills' GitHub presentation, attribution, and submission defaults.
 Keep their analysis, verification gates, and canonical local reports unchanged.
+
+## Comment replies
+
+Classify each comment thread as automated or human before you reply to it or resolve it.
+
+- Automated: every comment comes from a bot account (a `[bot]` login or `"type": "Bot"` in the API), or carries an AI marker such as `[🤖]` or a review tool's signature, even when a person's account posted it.
+- Human: everything else, including `[🤖 + 🧑]` comments and bot threads where a person has replied.
+  When unsure, treat the thread as human.
+
+Reply to automated threads yourself, following the rest of this file.
+
+I write the replies to human threads.
+Leave each one unanswered and unresolved, and give me in chat:
+
+- the link and author
+- your read: what they ask, whether you agree, and the evidence
+- the code change you made or propose
+- a draft reply, formatted per the prose rules above
+
+Post a human-thread reply only after I approve that specific reply.
+A blanket go-ahead such as "address the comments" covers automated threads only.
+This section overrides skills and tools that reply to or resolve threads.

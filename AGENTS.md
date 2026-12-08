@@ -15,7 +15,7 @@ These are common instructions for Willis's agents across all scenarios.
 
 ## GitHub writing
 
-Before writing a PR or issue body, or a review comment, or before any GitHub write through `gh` or an MCP tool, read `~/dotfiles/agents/github.md` and follow it.
+Before writing a PR or issue body, a review comment, or a comment reply, or before any GitHub write through `gh` or an MCP tool, read `~/dotfiles/agents/github.md` and follow it.
 This includes local drafts intended for GitHub.
 
 ## Work loop
