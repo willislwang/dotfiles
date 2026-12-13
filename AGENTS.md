@@ -38,6 +38,11 @@
 - Run the `humanizer:humanize` skill on every code comment you write or edit.
 - In long repository Markdown documentation you write or substantially edit, put each full sentence on its own physical line, within normal Markdown structure.
 
+## Agent output
+
+Keep `~/dotfiles` to configuration.
+Write research notes to `~/research/`, and other output such as findings, evidence, explainers, and scratch files to `~` or `/tmp`.
+
 ## GitHub
 
 Before you draft GitHub prose (a PR or issue body, a review comment, or a comment reply, local drafts included) or make any GitHub write through `gh` or an MCP tool, read `~/dotfiles/agents/github.md` and follow it.
@@ -87,5 +92,5 @@ When they don't, `/domain-modeling` creates them once a term or decision is sett
 
 ## Databricks
 
-For Databricks work, read `~/experimental-willis-wang/CLAUDE.md` first and follow its topic-loading instructions.
+For Databricks work, read `~/experimental-willis-wang/AGENTS.md` first and follow its topic-loading instructions.
 If that file is missing, tell me before you proceed.
