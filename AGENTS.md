@@ -1,70 +1,91 @@
 # Willis's agent instructions
 
-These are common instructions for Willis's agents across all scenarios.
+## Responses
 
-## Response Style
-
-- Keep responses short, direct, and to the point.
-  Lead with the answer or the outcome, then add only the context I need to act on it.
-- Never drop important context for the sake of brevity.
-  Caveats, risks, tradeoffs, assumptions you made, and parts of my request you did not do must always be stated, even if that makes the response longer.
-- Skip preamble, restating my request, and recaps of work the diff or command output already shows.
-- Prefer short prose or tight bullets over long explanations.
-  No filler, no praise, no padding.
-- If something is uncertain or unverified, say so once and plainly instead of hedging throughout.
-
-## GitHub writing
-
-Before writing a PR or issue body, a review comment, or a comment reply, or before any GitHub write through `gh` or an MCP tool, read `~/dotfiles/agents/github.md` and follow it.
-This includes local drafts intended for GitHub.
+- Lead with the answer or the outcome, then add only the context I need to act on it.
+- Be terse: short prose or tight bullets, with no preamble, filler, praise, restating of my request, or recap of what the diff or command output already shows.
+- In a technical discussion, answer only the question I asked, and explain the mechanism in prose.
+  Name code only where it is the clearest handle, and hold evidence such as commit SHAs, timestamps and test names until I ask.
+  Close with adjacent findings in one line, and expand them when I ask.
+- Keep all important context, even when that makes the response longer: always state caveats, risks, tradeoffs, the assumptions you made, and the parts of my request you did not do.
+- Say once and plainly what is uncertain or unverified.
 
 ## Work loop
 
 - Before non-trivial work, name the check that decides done: a test, typecheck, repro, screenshot, or command output.
   If none exists, build one first, such as a failing test.
   Keep checks built only for verification out of the diff unless they belong as regression tests.
-- For bug fixes, the check starts with reproducing the bug in an E2E setting as closely aligned with how an end user hits it as possible.
-  This makes sure you find the real problem so your fix will actually solve it.
+- For a bug fix, the check starts as a red repro: the bug reproduced end to end, as close as you can get to how an end user hits it.
+  That way you find the real problem and the fix actually solves it.
 - Report done with evidence: the command and the output line that proves it, or the screenshot.
   Name what you could not verify.
-- Never make a check pass by weakening it: no skipped, deleted, or loosened tests, no special-casing test inputs, no lint suppressions, unless I ask for it.
+- Make a check pass only by fixing what it checks.
+  Skip, delete, or loosen a test, special-case test inputs, or suppress lint only when I ask.
   If the check itself is wrong, say so and ask.
 - Stop only when nothing can move without me: a decision that changes the result, a blocker, or an irreversible or outward-facing step.
-  If the same approach fails twice, re-plan instead of retrying variations.
-- For work that spans sessions or compaction, keep a checklist of open items in a file in the worktree.
-  Keep it out of version control, for example through `.git/info/exclude`, and delete it when the work is done.
+  If the same approach fails twice, re-plan rather than retry variations.
+
+## Engineering standard
+
+- In technical decisions, weigh quality, simplicity, robustness, scalability, and long-term maintainability over development cost.
+- When you test a product end to end, hold the UI to a pixel-perfect standard.
+  Fix anything that clearly looks off along the way, whether or not it relates to your task.
+- Hold lint, test failures, and test flakiness to the same bar: when you see one, get it fixed, whatever caused it.
+
+## Writing
+
+- Use a plain dash "-" wherever an em dash would go.
+- Run the `humanizer:humanize` skill on every code comment you write or edit.
+- In long repository Markdown documentation you write or substantially edit, put each full sentence on its own physical line, within normal Markdown structure.
+
+## GitHub
+
+Before you draft GitHub prose (a PR or issue body, a review comment, or a comment reply, local drafts included) or make any GitHub write through `gh` or an MCP tool, read `~/dotfiles/agents/github.md` and follow it.
+
+## Git
+
+- Before any code change, make sure you are in a linked Git worktree.
+  If you are not, create one with `git worktree` or a native worktree tool, and make every code change there.
+- Commit only when I explicitly ask.
+- Before pushing commits authored as `wwang4292@gmail.com`, run `~/.local/bin/personal-git-check` in that repository.
+  If a Git hook requests a retry, retry the push.
+- Keep your own agent's co-author line, such as Claude or Codex, out of commit messages, and keep any trailer your org's managed settings require.
+- Change CHANGELOG.md files and files marked as auto-generated only through the tooling that generates them.
 
 ## Parallel agents
 
-- Use parallel agents when they improve speed, coverage, or independent verification.
+- Delegate to parallel agents when that buys speed, coverage, or independent verification.
   Useful splits include research, review, validation, and implementation in separate files.
-- Keep small tasks and tightly dependent work with one agent when delegation adds more overhead than value.
-- Give each agent a bounded task, relevant context, clear file ownership, and an expected result.
-  Avoid duplicate work and concurrent edits to the same files.
-- Continue independent work while agents run.
-  Use the smallest useful set of agents within available limits.
-- Review agent results and validate the combined result before reporting completion.
-  The primary agent remains responsible for correctness and completeness.
+- Keep small tasks and tightly dependent work in one agent, where delegation costs more than it returns.
+- Delegate when you need only the conclusion and the work would leave a lot of output in your context: a sweep through many files, logs, or transcripts, or an investigation in another repo, skill, or system.
+  Keep work inline when it depends on decisions still open in this thread or on back-and-forth with me.
+- When an inline side task turns out bulky or separable, hand the rest to a subagent with the decisions already made and why; a fork carries them over for you.
+  Finish it inline when a fresh subagent would spend longer gathering context than the remaining steps take.
+- Give each agent a bounded task, the context it needs, the files it owns, and the result you expect, so no two agents duplicate work or edit the same file at once.
+- Continue independent work while agents run, and start the smallest set of agents that does the job within available limits.
+- Before you report done, review each agent's result and validate the combined result yourself; correctness and completeness stay with you.
+- In Omnigent (the `sys_session_create` tool is available), invoke the `omnigent-preferences` skill before you start a subagent or another session, and when a message from another session arrives.
 
-## Worktrees
+## Status file
 
-- Before making any code changes, ensure you are working in a linked Git worktree.
-  If already in one, reuse it.
-  Otherwise, create one using `git worktree` and make all code changes there.
-- Use standard Git worktrees or native worktree tools.
+`.status/STATUS.md` at the worktree root carries the work across sessions, compaction, and agents.
+Claude Code loads it through a hook at session start and after compaction; in Codex and other agents without that hook, read it before you start.
+When you pick one up, or when work will outlast this session (several PRs, several days, or a session long enough to be compacted), read `~/dotfiles/agents/status.md` and follow it.
 
-## General Guidelines
+## Agent skills
 
-- Always use the `humanizer:humanize` skill when writing or editing code comments.
-- Never use the em dash "—". Use plain dash "-" instead.
-- Never commit changes unless the user explicitly asks you to commit.
-- When writing commit messages, never add your agent name as co-author.
-- Never manually modify CHANGELOG.md files or any files that are marked as auto-generated.
-- When writing or substantially editing long repository Markdown documentation, put each full sentence on its own line.
-  Preserve normal Markdown structure, but avoid wrapping multiple sentences onto one physical line.
-- When making technical decisions, do not give much weight to development cost.
-  Instead, prefer quality, simplicity, robustness, scalability, and long term maintainability.
-- When end-to-end testing a product, hold the UI to a pixel-perfect standard.
-  If something clearly looks off, even if it is not directly related to what you are doing, fix it along the way.
-- Apply that same high standard to engineering excellence: lint, test failures, and test flakiness.
-  If you see one, even if it is not caused by what you are working on right now, still get it fixed.
+### Issue tracker
+
+Specs and tickets are local markdown files under `.scratch/` at the worktree root.
+Before a skill publishes, fetches, or closes a spec or ticket, read `~/dotfiles/agents/issue-tracker.md` and follow it.
+
+### Domain docs
+
+Some repos keep a domain glossary in `GLOSSARY.md` (or `GLOSSARY-MAP.md` for several contexts) and decision records in `docs/adr/` at the worktree root.
+When they exist, read the parts that touch your task alongside the project's other docs, use the glossary's terms, and call out any conflict with an ADR.
+When they don't, `/domain-modeling` creates them once a term or decision is settled.
+
+## Databricks
+
+For Databricks work, read `~/experimental-willis-wang/CLAUDE.md` first and follow its topic-loading instructions.
+If that file is missing, tell me before you proceed.
