@@ -1,0 +1,7 @@
+[
+  {
+    "agent": "claude",
+    "command_prefix": "~/.claude/hooks/quicktree-",
+    "reason": "quicktree's installer owns these Claude Code hooks; their Codex registration in ~/.codex/hooks.json is dropped by Isaac, which only the quicktree or Isaac owners can fix"
+  }
+]

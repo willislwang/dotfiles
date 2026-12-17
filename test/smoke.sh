@@ -66,20 +66,23 @@ git_aliases_are_included() {
 
 agent_instructions_are_linked() {
   local target
-  for target in "$HOME/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.codex/AGENTS.md"; do
+  for target in "$HOME/.claude/CLAUDE.md" "$HOME/.codex/AGENTS.md"; do
     [[ "$(readlink "$target")" == "$DOTFILES/AGENTS.md" ]] || echo "$target is not linked"
   done
+  [[ "$(readlink "$HOME/AGENTS.md")" != "$DOTFILES/AGENTS.md" ]] || echo "$HOME/AGENTS.md still links to AGENTS.md, so Claude Code loads it twice"
 }
 
-hooks_are_registered_once() {
-  local hooks_dir="$DOTFILES/agents/hooks/"
+# Prints each way the hooks, skills and Codex settings differ between the two agents and this repository.
+agents_match_dotfiles() {
+  bash "$DOTFILES/agents/install.sh" --check
+}
 
-  jq -r --arg dir "$hooks_dir" \
-    '[.hooks[][] | .hooks[].command | select(contains($dir))] | group_by(.) | map(select(length > 1)) | .[][]' \
-    "$HOME/.claude/settings.json" "$HOME/.codex/hooks.json"
-  jq -e --arg dir "$hooks_dir" \
-    '[.hooks.SessionStart[]? | .hooks[].command | select(contains($dir))] | length == 1' \
-    "$HOME/.claude/settings.json" >/dev/null || echo "status-loader is not registered for Claude Code"
+humanize_doc_reminder_hook_adds_context() {
+  local output
+
+  output="$(jq -n '{tool_name: "mcp__google__docs_document_create_from_markdown", session_id: "smoke", tool_input: {}}' |
+    bash "$DOTFILES/agents/hooks/humanize-doc-reminder.sh")"
+  [[ "$(jq -r .hookSpecificOutput.additionalContext <<<"$output")" == *humanizer:humanize* ]] || echo "unexpected output: $output"
 }
 
 github_rules_hook_stops_first_pr_write() {
@@ -129,9 +132,10 @@ output="$(ripgrep_is_installed 2>&1)"; report $? "ripgrep is installed" "$output
 output="$(tmux_loads_plugins 2>&1)"; report $? "tmux loads its plugins through TPM" "$output"
 output="$(git_aliases_are_included 2>&1)"; report $? "git aliases are included" "$output"
 output="$(agent_instructions_are_linked 2>&1)"; report $? "agent instructions are linked" "$output"
-output="$(hooks_are_registered_once 2>&1)"; report $? "each dotfiles hook is registered once" "$output"
+output="$(agents_match_dotfiles 2>&1)"; report $? "Claude Code and Codex have the dotfiles hooks, skills and settings" "$output"
 output="$(github_rules_hook_stops_first_pr_write 2>&1)"; report $? "github-rules hook stops the first PR write" "$output"
 output="$(status_loader_hook_loads_status_file 2>&1)"; report $? "status-loader hook loads STATUS.md" "$output"
+output="$(humanize_doc_reminder_hook_adds_context 2>&1)"; report $? "humanize-doc-reminder hook adds its reminder" "$output"
 
 if [[ "$(uname -s)" == Darwin ]]; then
   output="$(wezterm_is_configured 2>&1)"; report $? "WezTerm is installed and configured" "$output"

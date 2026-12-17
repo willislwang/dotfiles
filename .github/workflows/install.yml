@@ -5,12 +5,23 @@ on:
   workflow_dispatch:
 
 jobs:
+  agents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install -g @openai/codex@0.177.1
+      - run: python3 -B -m unittest discover -s test -v
+
   shellcheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       # Pinned so CI and local runs of this image agree; newer versions add checks.
-      - run: docker run --rm --volume "$PWD:/mnt:ro" --workdir /mnt koalaman/shellcheck:v0.12.0 --shell=bash install.sh test/*.sh agents/hooks/*.sh
+      - run: docker run --rm --volume "$PWD:/mnt:ro" --workdir /mnt koalaman/shellcheck:v0.12.0 --shell=bash install.sh test/*.sh agents/*.sh agents/hooks/*.sh
 
   linux:
     runs-on: ubuntu-latest

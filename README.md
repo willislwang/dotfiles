@@ -24,7 +24,7 @@ The install script will:
 - Install Oh My Zsh, its plugins, base16-shell, and the tmux plugin manager at reviewed, pinned revisions.
 - Install the tmux plugins and the Neovim plugins pinned in `lazy-lock.json`.
 - Symlink the zsh, tmux, Neovim, and agent-instruction configs.
-- Register the agent hooks in `agents/hooks/` with Claude Code and Codex.
+- Set up Claude Code and Codex the same way with `agents/install.sh`: register the hooks in `agents/hooks/manifest.json` with both, link the skills in `~/.agents/skills` into `~/.claude/skills`, and show skill descriptions in Codex.
 - Back up an existing managed target as `<target>.backup-<timestamp>` before replacing it.
 - Add the repository's Git aliases as a global `[include]` without overwriting existing Git configuration.
 - On macOS, install WezTerm, Hack Nerd Font, yabai, and skhd, and link their configs.
@@ -39,6 +39,13 @@ Oh My Zsh's own auto-update is turned off so it does not move away from the pin.
 ## Testing
 
 `test/smoke.sh` checks a machine after an install: that zsh, Neovim, and tmux start cleanly with their plugins, and that the links and agent hooks work.
+Run `bash agents/install.sh --check` to check just the agent setup.
+It prints each difference it finds and exits nonzero on drift or a failed check.
+When Codex is on PATH, the check uses Python 3 and the local Codex app server to verify hook trust, enabled state and skill loading.
+Without Codex, it checks files and links only.
+Updating an existing Codex config requires Python 3.11 or later to validate the rewrite before replacing the file.
+Run `python3 -B -m unittest discover -s test -v` with Python 3.11+ and Codex installed for the isolated installer tests.
+
 `test/docker.sh <image>` installs the repository twice in a fresh container, for example `ubuntu:24.04`, `fedora:41`, or `bash:3.2`, and then runs the smoke test there.
 On a network that intercepts TLS, point `EXTRA_CA_CERT` at the interception certificate.
 GitHub Actions runs the same tests on those images and on macOS for every push.
@@ -53,7 +60,7 @@ GitHub Actions runs the same tests on those images and on macOS for every push.
 | `nvim/` | Lua-based `.config/nvim` |
 | `wezterm/` | `wezterm.lua` (macOS only) |
 | `yabai/` | `.yabairc`, `.skhdrc` (macOS only) |
-| `agents/` | Shared agent rules and the hooks that load them |
+| `agents/` | Shared agent rules, the hooks that load them, and `install.sh`, which sets up Claude Code and Codex |
 
 ## Neovim
 

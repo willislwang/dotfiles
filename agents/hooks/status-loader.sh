@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SessionStart hook for Claude Code: puts the worktree's .status/STATUS.md into the session's
+# SessionStart hook for Claude Code and Codex: puts the worktree's .status/STATUS.md into the session's
 # context at startup, resume, /clear and after compaction.
 # Falls back to .handoff/handoff.md, the old name, until in-flight worktrees move over.
 set -euo pipefail

@@ -74,8 +74,16 @@ Before you draft GitHub prose (a PR or issue body, a review comment, or a commen
 ## Status file
 
 `.status/STATUS.md` at the worktree root carries the work across sessions, compaction, and agents.
-Claude Code loads it through a hook at session start and after compaction; in Codex and other agents without that hook, read it before you start.
+At session start and after compaction, read it if the hook did not load it into your context.
 When you pick one up, or when work will outlast this session (several PRs, several days, or a session long enough to be compacted), read `~/dotfiles/agents/status.md` and follow it.
+
+## Agent setup
+
+- Before you add or change a hook for either agent, read `~/dotfiles/agents/hooks/README.md` and follow it.
+- When you write or edit a skill, also follow `~/dotfiles/agents/skills.md`.
+- To check Claude Code and Codex for drift, run `bash ~/dotfiles/agents/install.sh --check`.
+  In Omnigent, also run it with `CODEX_HOME="$HOME/.codex"` to check the persistent setup.
+  Install changes in the persistent home and verify them in a fresh session.
 
 ## Agent skills
 

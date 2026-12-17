@@ -305,29 +305,6 @@ set_login_shell() {
   next_steps+=("Make zsh your login shell: chsh -s $zsh_path")
 }
 
-# Adds a hook to an agent's hook config, replacing any earlier entry for the same command.
-# The rest of the file is left alone.
-register_hook() {
-  local config="$1"
-  local event="$2"
-  local matcher="$3"
-  local command="$4"
-  local timeout="$5"
-  local tmp
-
-  mkdir -p "$(dirname "$config")"
-  [[ -s "$config" ]] || echo '{}' > "$config"
-  tmp="$(mktemp)"
-  jq --arg event "$event" --arg matcher "$matcher" --arg command "$command" --argjson timeout "$timeout" '
-    .hooks[$event] = (
-      [(.hooks[$event] // [])[] | select(any(.hooks[]?; .command == $command) | not)]
-      + [{matcher: $matcher, hooks: [{type: "command", command: $command, timeout: $timeout}]}]
-    )
-  ' "$config" > "$tmp"
-  cat "$tmp" > "$config"
-  rm -f "$tmp"
-}
-
 configure_windows_terminal() {
   local terminal_settings
   local settings
@@ -442,18 +419,23 @@ if [[ "$git_include_exists" == false ]]; then
   git config --global --add include.path "$GIT_CONFIG"
 fi
 
-step "Linking agent instructions and hooks..."
+step "Setting up Claude Code and Codex..."
 if [[ "$DOTFILES" != "$HOME/dotfiles" ]]; then
   next_steps+=("Move this repository to ~/dotfiles and rerun install.sh: AGENTS.md and the agent hooks point there")
 fi
-link_file "$DOTFILES/AGENTS.md" "$HOME/AGENTS.md"
 link_file "$DOTFILES/AGENTS.md" "$HOME/.claude/CLAUDE.md"
 link_file "$DOTFILES/AGENTS.md" "$HOME/.codex/AGENTS.md"
-GITHUB_RULES_HOOK="bash $DOTFILES/agents/hooks/github-rules.sh"
-STATUS_LOADER_HOOK="bash $DOTFILES/agents/hooks/status-loader.sh"
-register_hook "$HOME/.claude/settings.json" PreToolUse 'Bash|mcp__.*github.*' "$GITHUB_RULES_HOOK" 5
-register_hook "$HOME/.claude/settings.json" SessionStart 'startup|resume|clear|compact' "$STATUS_LOADER_HOOK" 10
-register_hook "$HOME/.codex/hooks.json" PreToolUse '^Bash$|[Gg]it[Hh]ub' "$GITHUB_RULES_HOOK" 5
+# Earlier installs also linked ~/AGENTS.md. Claude Code loads that file in every session under ~,
+# on top of ~/.claude/CLAUDE.md, so every session got the instructions twice.
+if [[ -L "$HOME/AGENTS.md" && "$(readlink "$HOME/AGENTS.md")" == "$DOTFILES/AGENTS.md" ]]; then
+  rm "$HOME/AGENTS.md"
+fi
+agent_steps="$(bash "$DOTFILES/agents/install.sh")"
+while IFS= read -r agent_step; do
+  if [[ -n "$agent_step" ]]; then
+    next_steps+=("$agent_step")
+  fi
+done <<<"$agent_steps"
 
 if [[ "$OS" == "macos" ]]; then
   install_macos_apps

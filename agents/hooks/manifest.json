@@ -1,0 +1,20 @@
+[
+  {
+    "event": "PreToolUse",
+    "matcher": "Bash|mcp__.*github.*",
+    "script": "github-rules.sh",
+    "timeout": 5
+  },
+  {
+    "event": "SessionStart",
+    "matcher": "startup|resume|clear|compact",
+    "script": "status-loader.sh",
+    "timeout": 10
+  },
+  {
+    "event": "PreToolUse",
+    "matcher": "mcp__google__docs_document_create_from_markdown|mcp__google__docs_document_edit_section|mcp__google__docs_document_batch_update|mcp__google__docs_document_find_replace",
+    "script": "humanize-doc-reminder.sh",
+    "timeout": 5
+  }
+]
