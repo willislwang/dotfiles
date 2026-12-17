@@ -1,0 +1,37 @@
+name: install
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck --shell=bash install.sh test/*.sh agents/hooks/*.sh
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # bash:3.2 is Alpine with the Bash that ships on macOS.
+        image: ["ubuntu:24.04", "fedora:41", "bash:3.2"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: test/docker.sh "${{ matrix.image }}"
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      # A new Terminal has no Homebrew on PATH until a shell profile adds it.
+      - name: First install, without Homebrew on PATH
+        run: env PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/bash install.sh
+      - name: Second install
+        run: /bin/bash install.sh
+      - name: Smoke test
+        run: /bin/bash test/smoke.sh

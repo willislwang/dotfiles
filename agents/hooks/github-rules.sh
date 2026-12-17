@@ -7,6 +7,7 @@ set -euo pipefail
 rules="$HOME/dotfiles/agents/github.md"
 input=$(cat)
 
+tool="" sid="" cmd=""
 parsed=$(jq -r '@sh "tool=\(.tool_name // "") sid=\(.session_id // "") cmd=\(.tool_input.command // "")"' <<<"$input" 2>/dev/null) || exit 0
 eval "$parsed"
 [[ -n "$sid" ]] || exit 0
@@ -15,7 +16,7 @@ is_github_write=false
 if [[ "$tool" =~ [Gg]it[Hh]ub && "$tool" =~ (write|create|update|comment|review|merge) ]]; then
   is_github_write=true
 elif [[ "$tool" == "Bash" ]]; then
-  if grep -qE '(^|[;&|(]|\s)(gh\s+(pr|issue)\s+(create|edit|comment|review|merge|close|reopen)|gh\s+api\b.*(-X\s*(POST|PATCH|PUT|DELETE)|--method|\s-[fF]\s|--(raw-)?field|--input))' <<<"$cmd"; then
+  if grep -qE '(^|[;&|(]|[[:space:]])(gh[[:space:]]+(pr|issue)[[:space:]]+(create|edit|comment|review|merge|close|reopen)|gh[[:space:]]+api([^[:alnum:]_]|$).*(-X[[:space:]]*(POST|PATCH|PUT|DELETE)|--method|[[:space:]]-[fF][[:space:]]|--(raw-)?field|--input))' <<<"$cmd"; then
     is_github_write=true
   fi
 fi

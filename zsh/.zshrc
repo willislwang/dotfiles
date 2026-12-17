@@ -4,14 +4,17 @@ export GOPATH=$HOME/go
 
 if [[ "$OSTYPE" == "darwin"* ]]; then
   export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-  export PATH="$PATH:$GOPATH/bin:$HOME/bin"
+fi
+export PATH="$HOME/.local/bin:$PATH:$GOPATH/bin:$HOME/bin"
+
+if command -v pyenv &>/dev/null; then
   eval "$(pyenv init -)"
-elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
-  export PATH="$HOME/.local/bin:$PATH"
-  export PATH="$PATH:$GOPATH/bin:$HOME/bin"
 fi
 
 ZSH_THEME="robbyrussell"
+
+# install.sh pins oh-my-zsh to a reviewed revision, so update it there instead.
+zstyle ':omz:update' mode disabled
 
 # Base16 Shell
 BASE16_SHELL="$HOME/.config/base16-shell/"

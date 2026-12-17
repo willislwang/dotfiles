@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
+# Installs these dotfiles on macOS or Linux.
+# Rerunning it is safe: it skips what is already in place and backs up anything it replaces.
 set -Eeuo pipefail
 
 DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Update these intentionally after reviewing upstream changes.
+HOMEBREW_INSTALLER_REVISION="d8ffea0653ca1f246393a66aeea69383e61ebdeb"
 OH_MY_ZSH_REVISION="0912e05c0589d26ea20d79555487900880aad4d5"
 ZSH_AUTOSUGGESTIONS_REVISION="85919cd1ffa7d2d5412f6d3fe437ebdbeeec4fc5"
 ZSH_SYNTAX_HIGHLIGHTING_REVISION="1d85c692615a25fe2293bdd44b34c217d5d2bf04"
 BASE16_SHELL_REVISION="5c54546e8d349819bdc2854143b815842dee042d"
+TPM_REVISION="e261deb1b47614eed3400089ce7197dc68acc4eb"
 NEOVIM_VERSION="0.12.4"
 NEOVIM_LINUX_X86_64_SHA256="012bf3fcac5ade43914df3f174668bf64d05e049a4f032a388c027b1ebd78628"
 NEOVIM_LINUX_ARM64_SHA256="ceb7e88c6b681f0515d135dcdfad54f5eb4373b25ce6172197cd9a69c758063f"
+
+# Manual steps, printed when the install finishes.
+next_steps=("Start a new shell: exec zsh")
 
 fail() {
   printf 'Error: %s\n' "$*" >&2
@@ -18,15 +25,22 @@ fail() {
 }
 
 on_error() {
-  printf 'Error: installation failed on line %s.\n' "$1" >&2
+  printf 'Error: installation failed on line %s: %s\n' "$1" "$2" >&2
 }
-trap 'on_error "$LINENO"' ERR
+trap 'on_error "$LINENO" "$BASH_COMMAND"' ERR
+
+step() {
+  printf '==> %s\n' "$*"
+}
 
 case "$(uname -s)" in
   Darwin) OS="macos" ;;
   Linux) OS="linux" ;;
   *) fail "unsupported OS: $(uname -s)" ;;
 esac
+
+# The Linux Neovim install links its binary here, and later steps run it.
+export PATH="$HOME/.local/bin:$PATH"
 
 run_as_root() {
   if [[ "$(id -u)" -eq 0 ]]; then
@@ -37,14 +51,20 @@ run_as_root() {
   fi
 }
 
+package_lists_refreshed=false
+
 install_packages() {
   if [[ "$OS" == "macos" ]]; then
-    command -v brew &>/dev/null || fail "Homebrew is required to install: $*"
     brew install "$@"
     return
   fi
 
   if command -v apt-get &>/dev/null; then
+    # A fresh system can have empty package lists, so refresh them before the first install.
+    if [[ "$package_lists_refreshed" == false ]]; then
+      run_as_root apt-get update
+      package_lists_refreshed=true
+    fi
     run_as_root apt-get install -y "$@"
   elif command -v dnf &>/dev/null; then
     run_as_root dnf install -y "$@"
@@ -65,6 +85,54 @@ ensure_command() {
 
   command -v "$command_name" &>/dev/null || install_packages "$package_name"
   command -v "$command_name" &>/dev/null || fail "$command_name was not installed"
+}
+
+# Adds an installed Homebrew to PATH. A new shell only has it there once a shell profile sets it up.
+load_homebrew() {
+  local brew_bin
+
+  for brew_bin in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    if [[ -x "$brew_bin" ]]; then
+      eval "$("$brew_bin" shellenv)"
+      return 0
+    fi
+  done
+  return 1
+}
+
+ensure_homebrew() {
+  command -v brew &>/dev/null && return
+  load_homebrew && return
+
+  local installer
+
+  step "Installing Homebrew..."
+  installer="$(curl --fail --silent --show-error --location \
+    "https://raw.githubusercontent.com/Homebrew/install/$HOMEBREW_INSTALLER_REVISION/install.sh")" ||
+    fail "could not download the Homebrew installer"
+  # The installer also installs the Xcode Command Line Tools, which provide git and make.
+  /bin/bash -c "$installer"
+  load_homebrew || fail "Homebrew was installed, but brew is not in /opt/homebrew or /usr/local"
+}
+
+ensure_command_line_tools() {
+  xcode-select -p &>/dev/null && return
+
+  xcode-select --install || true
+  fail "the Xcode Command Line Tools are missing; finish the install that just opened, then rerun this script"
+}
+
+# Skips the cask when any of the given paths exists.
+# Homebrew refuses to install over files it did not put there.
+ensure_cask() {
+  local cask="$1"
+  local installed_path
+  shift
+
+  for installed_path in "$@"; do
+    [[ -e "$installed_path" ]] && return
+  done
+  brew list --cask "$cask" &>/dev/null || brew install --cask "$cask"
 }
 
 backup_existing_target() {
@@ -115,13 +183,17 @@ install_pinned_repo() {
     fail "repository destination is not a Git repository: $destination"
   fi
 
-  git -C "$destination" fetch --depth=1 origin "$revision"
+  if [[ "$(git -C "$destination" rev-parse --verify --quiet HEAD || true)" == "$revision" ]]; then
+    return
+  fi
+  git -C "$destination" fetch --quiet --depth=1 origin "$revision"
   git -C "$destination" checkout --quiet --detach FETCH_HEAD
   [[ "$(git -C "$destination" rev-parse HEAD)" == "$revision" ]] || fail "could not verify $repository revision"
 }
 
 install_neovim() {
-  if [[ "$OS" == "macos" ]]; then
+  # The release binaries need glibc, so musl systems such as Alpine use their own package.
+  if [[ "$OS" == "macos" || -e "/lib/ld-musl-$(uname -m).so.1" ]]; then
     ensure_command nvim neovim
     return
   fi
@@ -149,12 +221,14 @@ install_neovim() {
     ensure_command sha256sum coreutils
 
     (
-      local archive="$(mktemp)"
-      local extraction_dir="$(mktemp -d)"
+      local archive
+      local extraction_dir
+      archive="$(mktemp)"
+      extraction_dir="$(mktemp -d)"
       trap 'rm -rf "$archive" "$extraction_dir"' EXIT
 
-      printf '==> Downloading Neovim v%s...\n' "$NEOVIM_VERSION"
-      curl --fail --location --retry 3 --output "$archive" \
+      step "Downloading Neovim v$NEOVIM_VERSION..."
+      curl --fail --silent --show-error --location --retry 3 --output "$archive" \
         "https://github.com/neovim/neovim/releases/download/v$NEOVIM_VERSION/$asset.tar.gz"
       printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check --status || fail "Neovim checksum verification failed"
       tar -C "$extraction_dir" -xzf "$archive"
@@ -169,6 +243,23 @@ install_neovim() {
   link_file "$install_dir/bin/nvim" "$HOME/.local/bin/nvim"
 }
 
+# Installs the plugins pinned in lazy-lock.json, so the first launch does not stop to download them.
+install_neovim_plugins() {
+  local log
+  log="$(mktemp)"
+
+  # Neovim exits 0 even when a plugin fails to install, so check the result through lazy.nvim.
+  if ! nvim --headless \
+    "+Lazy! install" \
+    "+lua local missing = vim.tbl_filter(function(p) return not p._.installed end, require('lazy').plugins()); if #missing > 0 then io.stderr:write('missing plugins: ' .. table.concat(vim.tbl_map(function(p) return p.name end, missing), ', ') .. '\n'); vim.cmd('cquit') end" \
+    "+qa" >"$log" 2>&1; then
+    tail -n 40 "$log" >&2
+    rm -f "$log"
+    fail "Neovim plugins did not install"
+  fi
+  rm -f "$log"
+}
+
 login_shell() {
   local account
 
@@ -176,8 +267,121 @@ login_shell() {
     account="$(getent passwd "$(id -u)")" || fail "could not determine the configured login shell"
     printf '%s\n' "${account##*:}"
   else
-    account="$(dscl . -read "/Users/$USER" UserShell 2>/dev/null)" || fail "could not determine the configured login shell"
+    account="$(dscl . -read "/Users/$(id -un)" UserShell 2>/dev/null)" || fail "could not determine the configured login shell"
     printf '%s\n' "${account#UserShell: }"
+  fi
+}
+
+set_login_shell() {
+  local zsh_path
+  local current_shell
+  local shell
+  local shell_is_allowed=false
+
+  # macOS ships zsh as its default shell, so keep it even when Homebrew has another zsh on PATH.
+  if [[ "$OS" == "macos" ]]; then
+    zsh_path="/bin/zsh"
+  else
+    zsh_path="$(command -v zsh)"
+  fi
+  current_shell="$(login_shell)"
+  [[ "$current_shell" == "$zsh_path" ]] && return
+
+  if [[ -f /etc/shells ]]; then
+    while IFS= read -r shell; do
+      [[ "$shell" == "$zsh_path" ]] && shell_is_allowed=true
+    done < /etc/shells
+    if [[ "$shell_is_allowed" == false ]]; then
+      next_steps+=("Add $zsh_path to /etc/shells, then make it your login shell: chsh -s $zsh_path")
+      return
+    fi
+  fi
+
+  # chsh asks for a password, which needs a terminal.
+  if [[ -t 0 ]]; then
+    step "Setting zsh as default shell..."
+    chsh -s "$zsh_path" && return
+  fi
+  next_steps+=("Make zsh your login shell: chsh -s $zsh_path")
+}
+
+# Adds a hook to an agent's hook config, replacing any earlier entry for the same command.
+# The rest of the file is left alone.
+register_hook() {
+  local config="$1"
+  local event="$2"
+  local matcher="$3"
+  local command="$4"
+  local timeout="$5"
+  local tmp
+
+  mkdir -p "$(dirname "$config")"
+  [[ -s "$config" ]] || echo '{}' > "$config"
+  tmp="$(mktemp)"
+  jq --arg event "$event" --arg matcher "$matcher" --arg command "$command" --argjson timeout "$timeout" '
+    .hooks[$event] = (
+      [(.hooks[$event] // [])[] | select(any(.hooks[]?; .command == $command) | not)]
+      + [{matcher: $matcher, hooks: [{type: "command", command: $command, timeout: $timeout}]}]
+    )
+  ' "$config" > "$tmp"
+  cat "$tmp" > "$config"
+  rm -f "$tmp"
+}
+
+configure_windows_terminal() {
+  local terminal_settings
+  local settings
+  local tomorrow_night
+
+  shopt -s nullglob
+  terminal_settings=(/mnt/c/Users/*/AppData/Local/Packages/Microsoft.WindowsTerminal_*/LocalState/settings.json)
+  shopt -u nullglob
+  settings="${terminal_settings[0]:-}"
+  [[ -n "$settings" ]] || return 0
+
+  step "Configuring Windows Terminal..."
+  tomorrow_night='{
+    "name": "Tomorrow Night",
+    "background": "#1D1F21", "foreground": "#C5C8C6",
+    "cursorColor": "#C5C8C6", "selectionBackground": "#373B41",
+    "black": "#1D1F21", "red": "#CC6666", "green": "#B5BD68",
+    "yellow": "#F0C674", "blue": "#81A2BE", "purple": "#B294BB",
+    "cyan": "#8ABEB7", "white": "#C5C8C6",
+    "brightBlack": "#969896", "brightRed": "#CC6666", "brightGreen": "#B5BD68",
+    "brightYellow": "#F0C674", "brightBlue": "#81A2BE", "brightPurple": "#B294BB",
+    "brightCyan": "#8ABEB7", "brightWhite": "#FFFFFF"
+  }'
+  jq --argjson scheme "$tomorrow_night" '
+    .schemes = ((.schemes // []) | map(select(.name != "Tomorrow Night")) + [$scheme]) |
+    .profiles.defaults.colorScheme = "Tomorrow Night"
+  ' "$settings" > "$settings.tmp" && mv "$settings.tmp" "$settings"
+}
+
+install_macos_apps() {
+  local window_manager_configs_changed=false
+
+  step "Installing WezTerm and Hack Nerd Font..."
+  ensure_cask wezterm /Applications/WezTerm.app
+  ensure_cask font-hack-nerd-font "$HOME"/Library/Fonts/HackNerdFont*.ttf /Library/Fonts/HackNerdFont*.ttf
+  link_file "$DOTFILES/wezterm/wezterm.lua" "$HOME/.config/wezterm/wezterm.lua"
+
+  step "Installing yabai and skhd..."
+  ensure_command yabai koekeishiya/formulae/yabai
+  ensure_command skhd koekeishiya/formulae/skhd
+  if [[ "$(readlink "$HOME/.yabairc" || true)" != "$DOTFILES/yabai/.yabairc" ||
+    "$(readlink "$HOME/.skhdrc" || true)" != "$DOTFILES/yabai/.skhdrc" ]]; then
+    window_manager_configs_changed=true
+  fi
+  link_file "$DOTFILES/yabai/.yabairc" "$HOME/.yabairc"
+  link_file "$DOTFILES/yabai/.skhdrc" "$HOME/.skhdrc"
+
+  if pgrep -x yabai &>/dev/null && pgrep -x skhd &>/dev/null; then
+    if [[ "$window_manager_configs_changed" == true ]]; then
+      next_steps+=("Load the new window manager configs: yabai --restart-service && skhd --restart-service")
+    fi
+  else
+    next_steps+=("Start the window manager: yabai --start-service && skhd --start-service, then allow both under System Settings > Privacy & Security > Accessibility")
+    next_steps+=("For space switching, which .yabairc loads with 'sudo yabai --load-sa', set up yabai's scripting addition: https://github.com/koekeishiya/yabai/wiki/Installing-yabai-(latest-release)#configure-scripting-addition")
   fi
 }
 
@@ -185,7 +389,8 @@ if [[ $# -gt 0 ]]; then
   case "$1" in
     --nvim)
       [[ $# -eq 1 ]] || fail "usage: $0 --nvim"
-      echo "==> Detected OS: $OS"
+      step "Detected OS: $OS"
+      [[ "$OS" == "macos" ]] && ensure_homebrew
       ensure_command curl curl
       install_neovim
       exit 0
@@ -194,50 +399,40 @@ if [[ $# -gt 0 ]]; then
   esac
 fi
 
-echo "==> Detected OS: $OS"
+step "Detected OS: $OS"
+
+if [[ "$OS" == "macos" ]]; then
+  ensure_homebrew
+  ensure_command_line_tools
+fi
 
 ensure_command git git
 ensure_command curl curl
+ensure_command jq jq
+
+step "Installing zsh, oh-my-zsh, and plugins..."
 ensure_command zsh zsh
-
-echo "==> Installing oh-my-zsh..."
 install_pinned_repo "https://github.com/ohmyzsh/ohmyzsh.git" "$OH_MY_ZSH_REVISION" "$HOME/.oh-my-zsh"
-
 ZSH_CUSTOM="$HOME/.oh-my-zsh/custom"
-echo "==> Installing zsh-autosuggestions..."
 install_pinned_repo "https://github.com/zsh-users/zsh-autosuggestions.git" "$ZSH_AUTOSUGGESTIONS_REVISION" "$ZSH_CUSTOM/plugins/zsh-autosuggestions"
-echo "==> Installing zsh-syntax-highlighting..."
 install_pinned_repo "https://github.com/zsh-users/zsh-syntax-highlighting.git" "$ZSH_SYNTAX_HIGHLIGHTING_REVISION" "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting"
-
-echo "==> Installing base16-shell..."
 install_pinned_repo "https://github.com/tinted-theming/base16-shell.git" "$BASE16_SHELL_REVISION" "$HOME/.config/base16-shell"
-
-zsh_path="$(command -v zsh)"
-if [[ "$(login_shell)" != "$zsh_path" ]]; then
-  if [[ -f /etc/shells ]]; then
-    shell_is_allowed=false
-    while IFS= read -r shell; do
-      [[ "$shell" == "$zsh_path" ]] && shell_is_allowed=true
-    done < /etc/shells
-    [[ "$shell_is_allowed" == true ]] || fail "$zsh_path is not listed in /etc/shells"
-  fi
-
-  echo "==> Setting zsh as default shell..."
-  chsh -s "$zsh_path" || printf '    Run manually: chsh -s %s\n' "$zsh_path"
-fi
-
-echo "==> Linking zsh config..."
 link_file "$DOTFILES/zsh/.zshrc" "$HOME/.zshrc"
-echo "==> Linking tmux config..."
-link_file "$DOTFILES/tmux/.tmux.conf" "$HOME/.tmux.conf"
+set_login_shell
 
+step "Installing tmux and its plugins..."
+ensure_command tmux tmux
+link_file "$DOTFILES/tmux/.tmux.conf" "$HOME/.tmux.conf"
+install_pinned_repo "https://github.com/tmux-plugins/tpm.git" "$TPM_REVISION" "$HOME/.tmux/plugins/tpm"
+"$HOME/.tmux/plugins/tpm/bin/install_plugins" || fail "tmux plugins did not install"
+
+step "Installing Neovim and its plugins..."
 install_neovim
 ensure_command rg ripgrep
-
-echo "==> Linking nvim config..."
 link_file "$DOTFILES/nvim/.config/nvim" "$HOME/.config/nvim"
+install_neovim_plugins
 
-echo "==> Merging git config..."
+step "Adding git aliases..."
 GIT_CONFIG="$DOTFILES/git/.gitconfig"
 git_include_exists=false
 while IFS= read -r include; do
@@ -247,67 +442,28 @@ if [[ "$git_include_exists" == false ]]; then
   git config --global --add include.path "$GIT_CONFIG"
 fi
 
-echo "==> Linking agent instructions..."
+step "Linking agent instructions and hooks..."
+if [[ "$DOTFILES" != "$HOME/dotfiles" ]]; then
+  next_steps+=("Move this repository to ~/dotfiles and rerun install.sh: AGENTS.md and the agent hooks point there")
+fi
 link_file "$DOTFILES/AGENTS.md" "$HOME/AGENTS.md"
 link_file "$DOTFILES/AGENTS.md" "$HOME/.claude/CLAUDE.md"
-
-# Adds a PreToolUse hook to an agent's hook config, replacing any earlier
-# entry for the same command. The rest of the file is left alone.
-register_pre_tool_use_hook() {
-  local config="$1"
-  local matcher="$2"
-  local command="$3"
-  local tmp
-
-  mkdir -p "$(dirname "$config")"
-  [[ -s "$config" ]] || echo '{}' > "$config"
-  tmp="$(mktemp)"
-  jq --arg matcher "$matcher" --arg command "$command" '
-    .hooks.PreToolUse = (
-      [(.hooks.PreToolUse // [])[] | select(any(.hooks[]?; .command == $command) | not)]
-      + [{matcher: $matcher, hooks: [{type: "command", command: $command, timeout: 5}]}]
-    )
-  ' "$config" > "$tmp"
-  cat "$tmp" > "$config"
-  rm -f "$tmp"
-}
-
-echo "==> Registering agent hooks..."
-ensure_command jq jq
+link_file "$DOTFILES/AGENTS.md" "$HOME/.codex/AGENTS.md"
 GITHUB_RULES_HOOK="bash $DOTFILES/agents/hooks/github-rules.sh"
-register_pre_tool_use_hook "$HOME/.claude/settings.json" 'Bash|mcp__.*github.*' "$GITHUB_RULES_HOOK"
-register_pre_tool_use_hook "$HOME/.codex/hooks.json" '^Bash$|[Gg]it[Hh]ub' "$GITHUB_RULES_HOOK"
+STATUS_LOADER_HOOK="bash $DOTFILES/agents/hooks/status-loader.sh"
+register_hook "$HOME/.claude/settings.json" PreToolUse 'Bash|mcp__.*github.*' "$GITHUB_RULES_HOOK" 5
+register_hook "$HOME/.claude/settings.json" SessionStart 'startup|resume|clear|compact' "$STATUS_LOADER_HOOK" 10
+register_hook "$HOME/.codex/hooks.json" PreToolUse '^Bash$|[Gg]it[Hh]ub' "$GITHUB_RULES_HOOK" 5
 
 if [[ "$OS" == "macos" ]]; then
-  echo "==> Linking yabai/skhd config..."
-  link_file "$DOTFILES/yabai/.yabairc" "$HOME/.yabairc"
-  link_file "$DOTFILES/yabai/.skhdrc" "$HOME/.skhdrc"
+  install_macos_apps
 fi
 
 if grep -qi microsoft /proc/version 2>/dev/null; then
-  shopt -s nullglob
-  terminal_settings=(/mnt/c/Users/*/AppData/Local/Packages/Microsoft.WindowsTerminal_*/LocalState/settings.json)
-  shopt -u nullglob
-  WT_SETTINGS="${terminal_settings[0]:-}"
-  if [[ -n "$WT_SETTINGS" ]]; then
-    echo "==> Configuring Windows Terminal..."
-    ensure_command jq jq
-    TOMORROW_NIGHT='{
-      "name": "Tomorrow Night",
-      "background": "#1D1F21", "foreground": "#C5C8C6",
-      "cursorColor": "#C5C8C6", "selectionBackground": "#373B41",
-      "black": "#1D1F21", "red": "#CC6666", "green": "#B5BD68",
-      "yellow": "#F0C674", "blue": "#81A2BE", "purple": "#B294BB",
-      "cyan": "#8ABEB7", "white": "#C5C8C6",
-      "brightBlack": "#969896", "brightRed": "#CC6666", "brightGreen": "#B5BD68",
-      "brightYellow": "#F0C674", "brightBlue": "#81A2BE", "brightPurple": "#B294BB",
-      "brightCyan": "#8ABEB7", "brightWhite": "#FFFFFF"
-    }'
-    jq --argjson scheme "$TOMORROW_NIGHT" '
-      .schemes = ((.schemes // []) | map(select(.name != "Tomorrow Night")) + [$scheme]) |
-      .profiles.defaults.colorScheme = "Tomorrow Night"
-    ' "$WT_SETTINGS" > "$WT_SETTINGS.tmp" && mv "$WT_SETTINGS.tmp" "$WT_SETTINGS"
-  fi
+  configure_windows_terminal
 fi
 
-printf '\nDone! Run: exec zsh\n'
+printf '\nDone. Next steps:\n'
+for next_step in "${next_steps[@]}"; do
+  printf '  - %s\n' "$next_step"
+done
