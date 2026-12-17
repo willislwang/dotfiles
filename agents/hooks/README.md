@@ -16,6 +16,11 @@ Omnigent gives sessions their own `CODEX_HOME`.
 Use `CODEX_HOME="$HOME/.codex" bash ~/dotfiles/agents/install.sh` to update the persistent setup.
 Run the check again in a fresh Omnigent session, since trust keys include the absolute config path.
 
+When the workspace is the home directory, Codex can read both the session copy and `~/.codex/config.toml` as a project config.
+The checker reports both registrations.
+The hooks use `once.sh` to send one reminder per event even if Codex starts both handlers.
+For resume and compaction, the status loader uses the transcript size to distinguish events when the transcript is available.
+
 ## Add or change a hook
 
 1. Write the hook as a bash script in this directory that reads the hook payload as JSON on stdin, and make it work in both agents (see below).

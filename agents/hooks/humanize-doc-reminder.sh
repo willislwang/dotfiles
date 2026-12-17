@@ -3,7 +3,8 @@
 # Reminds the agent to humanize the prose before it writes it to the doc.
 set -euo pipefail
 
-cat >/dev/null
+event=$(jq -r 'select(.session_id and .tool_use_id) | .session_id + "-" + .tool_use_id')
+bash "$(dirname "$0")/once.sh" docs-reminder "$event" || exit 0
 jq -n '{
   hookSpecificOutput: {
     hookEventName: "PreToolUse",

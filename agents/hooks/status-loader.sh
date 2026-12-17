@@ -4,7 +4,8 @@
 # Falls back to .handoff/handoff.md, the old name, until in-flight worktrees move over.
 set -euo pipefail
 
-cwd=$(jq -r '.cwd // empty' 2>/dev/null) || exit 0
+input=$(cat)
+cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null) || exit 0
 [[ -n "$cwd" ]] || exit 0
 root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || exit 0
 file="$root/.status/STATUS.md"
@@ -14,6 +15,15 @@ if [[ ! -s "$file" && -s "$root/.handoff/handoff.md" ]]; then
   legacy=1
 fi
 [[ -s "$file" ]] || exit 0
+
+# SessionStart has no event ID. The transcript grows between compactions and resumes.
+event=$(jq -r 'select(.session_id and .source) | .session_id + "-" + .source' <<<"$input")
+transcript=$(jq -r '.transcript_path // empty' <<<"$input")
+if [[ "$event" == *-startup ]]; then
+  bash "$(dirname "$0")/once.sh" status-loader "$event" || exit 0
+elif [[ -n "$event" && -f "$transcript" && -r "$transcript" ]]; then
+  bash "$(dirname "$0")/once.sh" status-loader "$event-$(wc -c <"$transcript")" || exit 0
+fi
 
 lines=$(wc -l <"$file")
 bytes=$(wc -c <"$file")

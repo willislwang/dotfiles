@@ -22,11 +22,7 @@ elif [[ "$tool" == "Bash" ]]; then
 fi
 [[ "$is_github_write" == true ]] || exit 0
 
-marker_dir="${TMPDIR:-/tmp}/agent-github-rules"
-mkdir -p "$marker_dir"
-marker="$marker_dir/${sid//[^A-Za-z0-9_-]/_}"
-[[ -e "$marker" ]] && exit 0
-touch "$marker"
+bash "$(dirname "$0")/once.sh" github-rules "$sid" || exit 0
 
 jq -n --arg reason "Before this GitHub write, read $rules and apply it to what you are about to publish, then retry the call." '{
   hookSpecificOutput: {
