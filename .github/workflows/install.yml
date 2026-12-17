@@ -9,7 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck --shell=bash install.sh test/*.sh agents/hooks/*.sh
+      # Pinned so CI and local runs of this image agree; newer versions add checks.
+      - run: docker run --rm --volume "$PWD:/mnt:ro" --workdir /mnt koalaman/shellcheck:v0.12.0 --shell=bash install.sh test/*.sh agents/hooks/*.sh
 
   linux:
     runs-on: ubuntu-latest
