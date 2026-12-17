@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Codex can dispatch the same event through both the session and project configs.
-# mkdir lets one handler claim the event even if both start at the same time.
+# Codex can dispatch one event through both its session and project configs.
+# Claim it with a single exclusive create in the existing temp directory.
 set -euo pipefail
 
 kind=$1
 event=$2
 [[ -n "$event" ]] || exit 0
-marker_dir="${TMPDIR:-/tmp}/agent-$kind"
-marker="$marker_dir/${event//[^A-Za-z0-9_-]/_}"
-mkdir -p "$marker_dir" || exit 0
-if ! mkdir "$marker" 2>/dev/null && [[ -e "$marker" ]]; then
-  exit 1
+marker="${TMPDIR:-/tmp}/agent-$UID-$kind-${event//[^A-Za-z0-9_-]/_}"
+if (set -C; : >"$marker") 2>/dev/null; then
+  exit 0
 fi
+# Keep the reminder if the temp directory is unwritable.
+[[ ! -e "$marker" ]]
