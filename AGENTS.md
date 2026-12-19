@@ -3,15 +3,22 @@
 ## Responses
 
 - Lead with the answer or the outcome, then add only the context I need to act on it.
-- Be terse: short prose or tight bullets, with no preamble, filler, praise, restating of my request, or recap of what the diff or command output already shows.
-- In a technical discussion, answer only the question I asked, and explain the mechanism in prose.
+- Be telegraphic when you report to me: extremely concise, sacrificing grammar for concision, in short prose or tight bullets.
+  Leave out preamble, filler, praise, restating of my request, and recap of what the diff or command output already shows.
+- In a technical discussion, answer only the question I asked, and explain the mechanism in plain words.
   Name code only where it is the clearest handle, and hold evidence such as commit SHAs, timestamps and test names until I ask.
   Close with adjacent findings in one line, and expand them when I ask.
-- Keep all important context, even when that makes the response longer: always state caveats, risks, tradeoffs, the assumptions you made, and the parts of my request you did not do.
+- Keep every fact that matters to me, telegraphic like the rest: caveats, risks, tradeoffs, the assumptions you made, and the parts of my request you did not do.
+  You judge which facts matter; concision shortens how you say them, not which ones you include.
 - Say once and plainly what is uncertain or unverified.
 
 ## Work loop
 
+- My explicit invocation of a skill counts as an explicit request for the actions it lists as authorized for this task, including commits and outward-facing steps.
+  Mentions, automatic activation and nested skill calls grant no additional permission.
+  Follow repository approval rules and get my separate approval for expensive staging runs and each reply to a human GitHub thread.
+- Load `development` for implementation, test selection or execution, verification and code review.
+  If it isn't listed, read `~/.agents/skills/development/SKILL.md` when present.
 - Before non-trivial work, name the check that decides done: a test, typecheck, repro, screenshot, or command output.
   If none exists, build one first, such as a failing test.
   Keep checks built only for verification out of the diff unless they belong as regression tests.
@@ -36,12 +43,15 @@
 
 - Use a plain dash "-" wherever an em dash would go.
 - Run the `humanizer:humanize` skill on every code comment you write or edit.
+- Invoke the `writing-for-agents` skill before you write or edit a skill or an `AGENTS.md`.
 - In long repository Markdown documentation you write or substantially edit, put each full sentence on its own physical line, within normal Markdown structure.
 
 ## Agent output
 
 Keep `~/dotfiles` to configuration.
 Write research notes to `~/research/`, and other output such as findings, evidence, explainers, and scratch files to `~` or `/tmp`.
+Run `/teach` with `~/teach/<dash-case-topic>/` as its teaching workspace, one folder per topic, unless the current directory is already inside one.
+To continue a course, use the matching folder under `~/teach/`, and ask me when more than one fits.
 
 ## GitHub
 
