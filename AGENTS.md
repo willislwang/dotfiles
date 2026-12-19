@@ -17,33 +17,22 @@
 - My explicit invocation of a skill counts as an explicit request for the actions it lists as authorized for this task, including commits and outward-facing steps.
   Mentions, automatic activation and nested skill calls grant no additional permission.
   Follow repository approval rules and get my separate approval for expensive staging runs and each reply to a human GitHub thread.
-- Load `development` for implementation, test selection or execution, verification and code review.
-  If it isn't listed, read `~/.agents/skills/development/SKILL.md` when present.
+- Load `development` before any software development work, including investigation, planning, debugging, code changes, testing, review, CI and PR workflows.
+  This applies to delegated tasks and work through other skills too.
+  If unlisted, read `~/.agents/skills/development/SKILL.md` directly.
+  If unavailable, tell me before proceeding.
 - Before non-trivial work, name the check that decides done: a test, typecheck, repro, screenshot, or command output.
   If none exists, build one first, such as a failing test.
-  Keep checks built only for verification out of the diff unless they belong as regression tests.
-- For a bug fix, the check starts as a red repro: the bug reproduced end to end, as close as you can get to how an end user hits it.
-  That way you find the real problem and the fix actually solves it.
 - Report done with evidence: the command and the output line that proves it, or the screenshot.
   Name what you could not verify.
-- Make a check pass only by fixing what it checks.
-  Skip, delete, or loosen a test, special-case test inputs, or suppress lint only when I ask.
-  If the check itself is wrong, say so and ask.
 - Stop only when nothing can move without me: a decision that changes the result, a blocker, or an irreversible or outward-facing step.
   If the same approach fails twice, re-plan rather than retry variations.
-
-## Engineering standard
-
-- In technical decisions, weigh quality, simplicity, robustness, scalability, and long-term maintainability over development cost.
-- When you test a product end to end, hold the UI to a pixel-perfect standard.
-  Fix anything that clearly looks off along the way, whether or not it relates to your task.
-- Hold lint, test failures, and test flakiness to the same bar: when you see one, get it fixed, whatever caused it.
 
 ## Writing
 
 - Use a plain dash "-" wherever an em dash would go.
 - Run the `humanizer:humanize` skill on every code comment you write or edit.
-- Invoke the `writing-for-agents` skill before you write or edit a skill or an `AGENTS.md`.
+- Use `writing-for-agents` before writing or editing any skill, its supporting instructions or an `AGENTS.md`.
 - In long repository Markdown documentation you write or substantially edit, put each full sentence on its own physical line, within normal Markdown structure.
 
 ## Agent output
@@ -59,8 +48,6 @@ Before you draft GitHub prose (a PR or issue body, a review comment, or a commen
 
 ## Git
 
-- Before any code change, make sure you are in a linked Git worktree.
-  If you are not, create one with `git worktree` or a native worktree tool, and make every code change there.
 - Commit only when I explicitly ask.
 - Before pushing commits authored as `wwang4292@gmail.com`, run `~/.local/bin/personal-git-check` in that repository.
   If a Git hook requests a retry, retry the push.
