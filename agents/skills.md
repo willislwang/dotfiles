@@ -3,6 +3,23 @@
 Write personal skills for both Claude Code and Codex.
 These rules sit on top of the `writing-for-agents` skill, which covers how to write the skill itself.
 
+## Skill ownership
+
+Choose the home for a new or adapted skill by what it needs to run.
+Apply the same rule when extending an existing skill.
+
+- **General** - Keep portable skills I own or have permission to reuse in `~/agent-skills/skills/<name>/`.
+- **Databricks-specific** - Keep skills that require internal tools or knowledge in `~/experimental-willis-wang/skills/<name>/`.
+- **Mixed** - Keep the portable skill in the personal repo and the work instructions in `~/experimental-willis-wang/extensions/<name>/README.md`.
+  On work machines, symlink `~/.config/agent-skills/<name>.md` to that file.
+  Have the skill read the link when present and work independently when absent.
+  Test both setups.
+
+Mentioning Databricks or referencing public documentation is fine in personal repositories.
+Keep sensitive company information out of every personal repository, including private ones.
+Before committing or pushing, check the files and outgoing history for credentials, customer data, proprietary code, internal links, logs and nonpublic examples.
+When moving a skill, bring over only reviewed portable content and use synthetic examples.
+
 ## Install
 
 Install a personal skill as `~/.agents/skills/<name>`, either a directory or a symlink to one in a repository.
