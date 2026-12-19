@@ -77,24 +77,9 @@ agents_match_dotfiles() {
   bash "$DOTFILES/agents/install.sh" --check
 }
 
-humanize_doc_reminder_hook_adds_context() {
-  local output
-
-  output="$(jq -n '{tool_name: "mcp__google__docs_document_create_from_markdown", session_id: "smoke", tool_input: {}}' |
-    bash "$DOTFILES/agents/hooks/humanize-doc-reminder.sh")"
-  [[ "$(jq -r .hookSpecificOutput.additionalContext <<<"$output")" == *humanizer:humanize* ]] || echo "unexpected output: $output"
-}
-
-github_rules_hook_stops_first_pr_write() {
-  local command
-  local output
-
-  # The sample command is split so the GitHub rules hook does not flag shell commands that contain this file's text.
-  command="gh pr cre""ate --title test"
-  output="$(jq -n --arg command "$command" --arg session "smoke-$$" \
-    '{tool_name: "Bash", session_id: $session, tool_input: {command: $command}}' |
-    bash "$DOTFILES/agents/hooks/github-rules.sh")"
-  [[ "$output" == *deny* ]] || echo "hook allowed the write: $output"
+retired_hooks_are_absent() {
+  jq -r '.[] | select(.script == "github-rules.sh" or .script == "humanize-doc-reminder.sh") | .script' \
+    "$DOTFILES/agents/hooks/manifest.json"
 }
 
 status_loader_hook_loads_status_file() {
@@ -133,9 +118,8 @@ output="$(tmux_loads_plugins 2>&1)"; report $? "tmux loads its plugins through T
 output="$(git_aliases_are_included 2>&1)"; report $? "git aliases are included" "$output"
 output="$(agent_instructions_are_linked 2>&1)"; report $? "agent instructions are linked" "$output"
 output="$(agents_match_dotfiles 2>&1)"; report $? "Claude Code and Codex have the dotfiles hooks, skills and settings" "$output"
-output="$(github_rules_hook_stops_first_pr_write 2>&1)"; report $? "github-rules hook stops the first PR write" "$output"
+output="$(retired_hooks_are_absent 2>&1)"; report $? "GitHub and Docs hooks are absent" "$output"
 output="$(status_loader_hook_loads_status_file 2>&1)"; report $? "status-loader hook loads STATUS.md" "$output"
-output="$(humanize_doc_reminder_hook_adds_context 2>&1)"; report $? "humanize-doc-reminder hook adds its reminder" "$output"
 
 if [[ "$(uname -s)" == Darwin ]]; then
   output="$(wezterm_is_configured 2>&1)"; report $? "WezTerm is installed and configured" "$output"

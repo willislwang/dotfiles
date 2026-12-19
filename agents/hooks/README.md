@@ -18,7 +18,7 @@ Run the check again in a fresh Omnigent session, since trust keys include the ab
 
 When the workspace is the home directory, Codex can read both the session copy and `~/.codex/config.toml` as a project config.
 The checker reports both registrations.
-The hooks use `once.sh` to send one reminder per event even if Codex starts both handlers.
+The status loader uses `once.sh` to load the file once per event even if Codex starts both handlers.
 For resume and compaction, the status loader uses the transcript size to distinguish events when the transcript is available.
 
 ## Add or change a hook

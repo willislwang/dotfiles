@@ -43,14 +43,11 @@ class HookEffects(unittest.TestCase):
                                           transcript_path=str(transcript))
             self.assertIn("Work in progress", message["additionalContext"])
 
-    def test_docs_once_per_tool_call(self):
-        for call in ("a", "b"):
-            message = self.dispatch_twice("humanize-doc-reminder.sh", tool_use_id=call)
-            self.assertIn("humanizer:humanize", message["additionalContext"])
+    def test_no_docs_reminder(self):
+        self.assertFalse((HOOKS / "humanize-doc-reminder.sh").exists())
 
-    def test_github_denies_first_write_once(self):
-        message = self.dispatch_twice("github-rules.sh", tool_name="mcp__github__github_write_api_call")
-        self.assertEqual(message["permissionDecision"], "deny")
+    def test_no_github_write_blocker(self):
+        self.assertFalse((HOOKS / "github-rules.sh").exists())
 
 
 if __name__ == "__main__":

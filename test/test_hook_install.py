@@ -31,7 +31,9 @@ class MixedHookGroups(unittest.TestCase):
             {"type": "command", "command": "echo after", "timeout": 4},
         ]
         old = {"type": "command", "command": f"bash {AGENTS}/hooks/obsolete.sh", "timeout": 5}
-        self.mixed = [self.siblings[0], old, self.siblings[1]]
+        self.retired = ["github-rules.sh", "humanize-doc-reminder.sh"]
+        reminders = [dict(old, command=f"bash {AGENTS}/hooks/{name}") for name in self.retired]
+        self.mixed = [self.siblings[0], old, *reminders, self.siblings[1]]
 
     def install(self, path):
         def run():
@@ -53,7 +55,8 @@ class MixedHookGroups(unittest.TestCase):
             [g for g in groups if g.get("matcher") == "Bash"],
             [{"matcher": "Bash", "hooks": self.siblings}],
         )
-        self.assertNotIn("obsolete.sh", json.dumps(config))
+        for name in ["obsolete.sh", *self.retired]:
+            self.assertNotIn(name, json.dumps(config))
 
     def check_json(self, path):
         group = {"matcher": "Bash", "hooks": self.mixed}
